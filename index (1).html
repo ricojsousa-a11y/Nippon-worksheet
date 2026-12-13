@@ -1,0 +1,1917 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Schenk Tanktransport — Nippon Driver's Daily Worksheet CO2</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" defer></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" defer></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --schenk-red: #D90429;
+      --schenk-red-dark: #A5031F;
+    }
+
+    body {
+      font-family: 'Inter', Arial, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Exact single-page A4 Landscape sheet (297mm x 210mm) */
+    .a4-landscape-sheet {
+      width: 297mm;
+      min-height: 210mm;
+      background: #ffffff;
+      color: #000000;
+      padding: 5mm 8mm;
+      box-sizing: border-box;
+      font-family: Arial, Helvetica, sans-serif;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.16);
+      border-radius: 6px;
+    }
+
+
+    /* Original Nippon payroll PDF layout: keep this grid separate from the mobile entry UI. */
+    .a4-original-heading { height: 12mm; display:flex; align-items:center; justify-content:space-between; margin-bottom:1mm; }
+    .a4-original-heading h1 { margin:0; font: 20pt Arial, Helvetica, sans-serif; font-weight:400; color:#000; white-space:nowrap; }
+    .a4-original-logo { width:55mm; display:flex; justify-content:flex-end; align-items:center; }
+    .a4-original-logo svg { width:55mm; height:auto; }
+    .a4-meta-table { height:9.5mm; margin-bottom:2mm; }
+    .a4-meta-table td { vertical-align:top; padding:0.5mm 2mm; }
+    .a4-meta-table strong { display:block; font:bold 7pt Arial,Helvetica,sans-serif; line-height:1.1; }
+    .a4-meta-table span { display:block; font:16pt Arial,Helvetica,sans-serif; line-height:1.1; min-height:5mm; }
+    .a4-trip-table { height:89mm; margin-bottom:2.5mm; }
+    .a4-trip-table th { font:6.2pt Arial,Helvetica,sans-serif; font-weight:normal; text-align:left; white-space:normal; line-height:1.05; padding:0.6mm 1mm; height:6.5mm; vertical-align:top; }
+    .a4-trip-table td { height:7.5mm; padding:0.5mm 1mm; font:7pt Arial,Helvetica,sans-serif; }
+    .a4-original-lower-panels { display:flex; align-items:flex-start; gap:5mm; height:31mm; margin-bottom:0.5mm; }
+    .a4-speedo-table { width:27%; height:30mm; }
+    .a4-break-table { width:14.5%; height:30mm; }
+    .a4-expenses-table { width:27%; height:30mm; }
+    .a4-original-lower-panels th { font:bold 8pt Arial,Helvetica,sans-serif; text-align:center; height:4.5mm; padding:0.3mm 1mm; }
+    .a4-original-lower-panels td { font:8pt Arial,Helvetica,sans-serif; padding:0.5mm 1.5mm; height:5mm; }
+    .a4-speedo-table tbody tr:nth-child(2) td { height:5mm; }
+    .a4-comments-heading { display:grid; grid-template-columns:44.5% 8.5% 38.5% 8.5%; text-align:center; font:bold 8.5pt Arial,Helvetica,sans-serif; height:4.5mm; align-items:center; }
+    .a4-comments-table { height:43mm; }
+    .a4-comments-table td { height:4.6mm; padding:0.4mm 1.5mm; font:8pt Arial,Helvetica,sans-serif; }
+    .a4-comments-table tfoot td { height:5.5mm; }
+    .a4-comments-table .a4-total-label { text-align:right; padding-right:3mm; font:11pt Arial,Helvetica,sans-serif; }
+    .a4-crossed-total { text-decoration: line-through; margin-right: 2mm; color: #333; }
+    .a4-average-total { font-weight: 700; }
+    .a4-hidden-data { display:none !important; }
+    @media print {
+      .a4-original-heading { height:12mm !important; }
+      .a4-trip-table { height:89mm !important; }
+      .a4-original-lower-panels { height:31mm !important; }
+      .a4-comments-table { height:43mm !important; }
+    }
+
+    .ws-table {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+
+    .ws-table th,
+    .ws-table td {
+      border: 1px solid #000000;
+      color: #000000;
+      font-family: Arial, Helvetica, sans-serif;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      box-sizing: border-box;
+    }
+
+    @media print {
+      @page {
+        size: A4 landscape;
+        margin: 5mm 8mm;
+      }
+
+      html, body {
+        width: 297mm;
+        height: 210mm;
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        overflow: hidden !important;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #view-preview {
+        display: block !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+      }
+
+      .a4-landscape-sheet {
+        width: 100% !important;
+        min-height: auto !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        box-shadow: none !important;
+        border-radius: 0 !important;
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24 md:pb-10">
+
+  <!-- Top Navigation Bar -->
+  <header class="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="header-logo-slot" class="h-8 flex items-center shrink-0"></div>
+        <div class="min-w-0">
+          <div class="text-xs sm:text-sm font-extrabold tracking-tight text-slate-900 truncate">
+            NIPPON DRIVER’S DAILY WORKSHEET CO2
+          </div>
+          <div id="save-status-badge" class="text-[11px] text-emerald-700 font-medium flex items-center gap-1.5">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>Auto-saved locally</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <button type="button" onclick="switchView('entry')" id="btn-tab-entry"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white shadow-sm transition active:scale-95">
+          Daily Entry
+        </button>
+        <button type="button" onclick="switchView('preview')" id="btn-tab-preview"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition active:scale-95">
+          A4 Preview
+        </button>
+        <button type="button" onclick="sharePdfSubjectOnly()"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm transition active:scale-95">
+          Share
+        </button>
+        <button type="button" onclick="openHistoryModal()"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition active:scale-95">
+          History
+        </button>
+        <button type="button" onclick="openSettingsModal()" aria-label="Settings"
+          class="px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition active:scale-95">
+          ⚙ Settings
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-3 sm:px-6 pt-4">
+
+    <!-- DAILY ENTRY VIEW -->
+    <section id="view-entry" class="no-print space-y-4">
+
+      <!-- Live KPI Summary Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Logged Trips</div>
+          <div id="kpi-trips" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">0 / 11</div>
+          <div class="text-xs text-slate-500 mt-0.5">Daily worksheet legs</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Speedo Distance</div>
+          <div id="kpi-speedo" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">0 km</div>
+          <div id="kpi-trip-km" class="text-xs text-slate-500 mt-0.5">Trip KM Sum: 0</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Expenses Total</div>
+          <div id="kpi-expenses" class="text-xl sm:text-2xl font-extrabold text-slate-900 mt-0.5">£0.00</div>
+          <div id="kpi-night-out" class="text-xs text-slate-500 mt-0.5 truncate">Night Out: —</div>
+        </div>
+        <div class="bg-white rounded-2xl p-3.5 border border-slate-200 shadow-sm">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-500">Standard Total</div>
+          <div id="kpi-standard-total" class="text-xl sm:text-2xl font-extrabold text-[#D90429] mt-0.5">1.25</div>
+          <div id="kpi-breaks-detail" class="text-xs text-slate-500 mt-0.5">Includes Breaks: 1.25</div>
+        </div>
+      </div>
+
+      <!-- Driver & Shift Details Card -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Driver &amp; Shift Details</h2>
+            <p class="text-xs text-slate-500">Saved driver details pre-filled (change them in Settings); use Today for quick date stamping</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="setTodayDate()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95">
+              Set Today
+            </button>
+            <button type="button" onclick="archiveAndNewShift()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 transition active:scale-95">
+              Save to History &amp; New Day
+            </button>
+            <button type="button" onclick="resetCurrentForm()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition active:scale-95">
+              Clear Sheet
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+          <div>
+            <label for="meta-name" class="block text-xs font-semibold text-slate-700 mb-1">Name</label>
+            <input id="meta-name" type="text" oninput="handleMetaChange()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+          </div>
+          <div>
+            <label for="meta-emp" class="block text-xs font-semibold text-slate-700 mb-1">Employee No.</label>
+            <input id="meta-emp" type="text" oninput="handleMetaChange()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+          </div>
+          <div>
+            <label for="meta-location" class="block text-xs font-semibold text-slate-700 mb-1">Location</label>
+            <input id="meta-location" type="text" oninput="handleMetaChange()"
+              class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+          </div>
+          <div>
+            <label for="meta-date" class="block text-xs font-semibold text-slate-700 mb-1">Day / Date</label>
+            <div class="flex gap-1.5">
+              <input id="meta-date" type="text" placeholder="e.g. Wed 02/12/2026" oninput="handleMetaChange()"
+                class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+              <button type="button" onclick="setTodayDate()"
+                class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0 active:scale-95">
+                Today
+              </button>
+            </div>
+          </div>
+          <div>
+            <label for="meta-start" class="block text-xs font-semibold text-slate-700 mb-1">Start Time</label>
+            <div class="flex gap-1.5">
+              <input id="meta-start" type="text" placeholder="06:00" oninput="handleMetaChange()"
+                class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+              <button type="button" onclick="stampNow('meta-start')"
+                class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0 active:scale-95">
+                Now
+              </button>
+            </div>
+          </div>
+          <div>
+            <label for="meta-finish" class="block text-xs font-semibold text-slate-700 mb-1">Finish Time</label>
+            <div class="flex gap-1.5">
+              <input id="meta-finish" type="text" placeholder="16:30" oninput="handleMetaChange()"
+                class="w-full rounded-xl border border-slate-300 px-2.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+              <button type="button" onclick="stampNow('meta-finish')"
+                class="px-2.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 shrink-0 active:scale-95">
+                Now
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Trips & Activities Card -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+          <div>
+            <h2 class="text-base font-bold text-slate-900">Trips &amp; Activities (Up to 11 Rows)</h2>
+            <p class="text-xs text-slate-500">Vehicle, Trailer, Customer, From, Depart, Arrive, To, Activity, Time, Trip KM</p>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="copyPreviousVehicleTrailer()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition active:scale-95">
+              Clone Prev Vehicle/Trailer
+            </button>
+            <button type="button" onclick="addTripRow()"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#D90429] hover:bg-[#A5031F] text-white transition active:scale-95">
+              + Add Trip Row
+            </button>
+          </div>
+        </div>
+
+        <div id="trips-container" class="space-y-3"></div>
+      </div>
+
+      <!-- Speedo Reading, Breaks & Expenses Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+        <!-- Speedo Reading -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-base font-bold text-slate-900">Speedo Reading</h3>
+            <span id="speedo-total-badge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-100 text-slate-800">
+              Total: 0
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/60 space-y-2.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-700">Vehicle 1</div>
+              <div>
+                <label for="speedo-v1-veh" class="block text-[11px] font-medium text-slate-600 mb-0.5">Vehicle</label>
+                <input id="speedo-v1-veh" type="text" autocapitalize="characters" oninput="forceUpper(this); handleSummaryChange()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label for="speedo-v1-start" class="block text-[11px] font-medium text-slate-600 mb-0.5">Start</label>
+                <input id="speedo-v1-start" type="text" inputmode="decimal" autocomplete="off" oninput="handleSummaryChange()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label for="speedo-v1-finish" class="block text-[11px] font-medium text-slate-600 mb-0.5">Finish</label>
+                <input id="speedo-v1-finish" type="text" inputmode="decimal" autocomplete="off" oninput="handleSummaryChange()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label for="speedo-v1-total" class="block text-[11px] font-medium text-slate-600 mb-0.5">Total (Auto)</label>
+                <input id="speedo-v1-total" type="text" readonly
+                  class="w-full rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-sm font-bold text-slate-800" />
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-200 p-3 bg-slate-50/60 space-y-2.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-slate-700">Vehicle 2</div>
+              <div>
+                <label for="speedo-v2-veh" class="block text-[11px] font-medium text-slate-600 mb-0.5">Vehicle</label>
+                <input id="speedo-v2-veh" type="text" autocapitalize="characters" oninput="forceUpper(this); handleSummaryChange()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label for="speedo-v2-start" class="block text-[11px] font-medium text-slate-600 mb-0.5">Start</label>
+                <input id="speedo-v2-start" type="text" inputmode="decimal" autocomplete="off" oninput="handleSummaryChange()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label for="speedo-v2-finish" class="block text-[11px] font-medium text-slate-600 mb-0.5">Finish</label>
+                <input id="speedo-v2-finish" type="text" inputmode="decimal" autocomplete="off" oninput="handleSummaryChange()"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label for="speedo-v2-total" class="block text-[11px] font-medium text-slate-600 mb-0.5">Total (Auto)</label>
+                <input id="speedo-v2-total" type="text" readonly
+                  class="w-full rounded-lg border border-slate-200 bg-slate-100 px-2.5 py-1.5 text-sm font-bold text-slate-800" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Breaks Card -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm flex flex-col justify-between">
+          <div>
+            <h3 class="text-base font-bold text-slate-900 mb-1">Breaks</h3>
+            <p class="text-xs text-slate-500 mb-3.5">Both Break &amp; Admin and Extra Break add into the bottom Total</p>
+
+            <div class="space-y-3">
+              <div>
+                <label for="break-admin" class="block text-xs font-semibold text-slate-700 mb-1">Break &amp; Admin</label>
+                <input id="break-admin" type="text" inputmode="decimal" autocomplete="off" oninput="handleSummaryChange()"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+              </div>
+              <div>
+                <label for="break-extra" class="block text-xs font-semibold text-slate-700 mb-1">Extra Break</label>
+                <input id="break-extra" type="text" inputmode="decimal" autocomplete="off" oninput="handleSummaryChange()"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+              </div>
+            </div>
+          </div>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="font-medium text-slate-600">Combined Breaks Added to Total:</span>
+            <span id="combined-breaks-readout" class="font-extrabold text-slate-900 text-sm">1.25</span>
+          </div>
+        </div>
+
+        <!-- Expenses Card -->
+        <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+          <h3 class="text-base font-bold text-slate-900 mb-3">Expenses &amp; Allowance</h3>
+          <div class="space-y-2.5">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="exp-parking" class="block text-xs font-semibold text-slate-700 mb-1">Parking (£)</label>
+                <input id="exp-parking" type="text" inputmode="decimal" autocomplete="off" oninput="handleSummaryChange()"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label for="exp-tolls" class="block text-xs font-semibold text-slate-700 mb-1">Tolls (£)</label>
+                <input id="exp-tolls" type="text" inputmode="decimal" autocomplete="off" oninput="handleSummaryChange()"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label for="exp-night-out" class="block text-xs font-semibold text-slate-700 mb-1">Night Out (Name)</label>
+              <input id="exp-night-out" type="text" oninput="handleSummaryChange()"
+                class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="exp-other" class="block text-xs font-semibold text-slate-700 mb-1">Other</label>
+                <input id="exp-other" type="text" oninput="handleSummaryChange()"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+              </div>
+              <div>
+                <label for="exp-shift-allowance" class="block text-xs font-semibold text-slate-700 mb-1">Shift Allowance</label>
+                <input id="exp-shift-allowance" type="text" oninput="handleSummaryChange()"
+                  class="w-full rounded-xl border border-slate-300 px-3 py-1.5 text-sm" />
+              </div>
+            </div>
+            <label class="flex items-center gap-2 pt-1 text-xs font-semibold text-slate-700 cursor-pointer">
+              <input id="exp-average-chk" type="checkbox" onchange="handleSummaryChange()"
+                class="rounded border-slate-300 text-[#D90429] focus:ring-[#D90429]" />
+              <span>Average</span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Comment & Standard Card -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-base font-bold text-slate-900">Comment &amp; Standard</h3>
+            <p class="text-xs text-slate-500">Break &amp; Admin + Extra Break are automatically added to the bottom Total</p>
+          </div>
+          <div class="text-sm font-extrabold text-slate-900 bg-slate-100 px-3.5 py-1.5 rounded-xl">
+            Total: <span id="entry-bottom-total" class="text-[#D90429]">1.25</span>
+          </div>
+        </div>
+
+        <div id="comments-container" class="space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- SINGLE-PAGE A4 LANDSCAPE WORKSHEET PREVIEW VIEW -->
+    <section id="view-preview" class="hidden py-3 overflow-x-auto">
+      <div class="no-print max-w-[297mm] mx-auto mb-3 flex flex-wrap items-center justify-between gap-2 bg-white px-4 py-2.5 rounded-2xl border border-slate-200 shadow-sm">
+        <div class="text-xs sm:text-sm font-semibold text-slate-700">
+          Single-Page A4 Landscape Worksheet Preview
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+          <button type="button" onclick="sharePdfSubjectOnly()"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition active:scale-95">
+            Share PDF
+          </button>
+          <button type="button" onclick="savePdfCopy()"
+            class="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition active:scale-95">
+            Save PDF
+          </button>
+        </div>
+      </div>
+
+      <div id="a4-worksheet-sheet" class="a4-landscape-sheet mx-auto">
+        <!-- Original payroll sheet header -->
+        <div class="a4-original-heading">
+          <h1>NIPPON DRIVER’S DAILY WORKSHEET CO2</h1>
+          <div id="a4-top-logo" class="a4-original-logo"></div>
+        </div>
+
+        <!-- Original payroll driver and shift details row -->
+        <table class="ws-table a4-meta-table" aria-label="Driver and shift details">
+          <colgroup>
+            <col style="width:18%"><col style="width:9%"><col style="width:14%">
+            <col style="width:20%"><col style="width:16%"><col style="width:11%"><col style="width:12%">
+          </colgroup>
+          <tbody><tr>
+            <td><strong>Name:</strong><span id="p-name"></span></td>
+            <td><strong>Employee No.</strong><span id="p-emp"></span></td>
+            <td><strong>Period of Availability:</strong><span></span></td>
+            <td><strong>Location:</strong><span id="p-location"></span></td>
+            <td><strong>Day/Date:</strong><span id="p-date"></span></td>
+            <td><strong>Start Time:</strong><span id="p-start"></span></td>
+            <td><strong>Finish Time:</strong><span id="p-finish"></span></td>
+          </tr></tbody>
+        </table>
+
+        <!-- Trip record table (Job No., Reference No., Start, End, Total and Quantity columns removed) -->
+        <table class="ws-table a4-trip-table" aria-label="Trip details">
+          <colgroup>
+            <col style="width:7%"><col style="width:6.5%"><col style="width:17%"><col style="width:12%"><col style="width:7.5%"><col style="width:7.5%"><col style="width:12.5%"><col style="width:8%"><col style="width:10%"><col style="width:6.5%"><col style="width:5.5%">
+          </colgroup>
+          <thead><tr>
+            <th>Vehicle<br>No.</th><th>Trailer<br>No.</th><th>Customer:</th>
+            <th>From:</th><th>Depart:</th><th>Arrive:</th><th>To:</th><th>Delivery<br>Note No.</th>
+            <th>Activity</th><th>Time</th><th>Trip KM</th>
+          </tr></thead>
+          <tbody id="a4-trips-tbody"></tbody>
+        </table>
+
+        <!-- Original lower payroll panels: Speedo Reading, breaks and expenses -->
+        <div class="a4-original-lower-panels">
+          <table class="ws-table a4-speedo-table" aria-label="Speedo Reading">
+            <colgroup><col style="width:20%"><col style="width:30%"><col style="width:20%"><col style="width:30%"></colgroup>
+            <thead><tr><th colspan="4">Speedo Reading</th></tr></thead>
+            <tbody>
+              <tr><td>Vehicle</td><td id="p-v1-veh"></td><td>Vehicle</td><td id="p-v2-veh"></td></tr>
+              <tr><td> </td><td></td><td> </td><td></td></tr>
+              <tr><td>Finish</td><td id="p-v1-finish"></td><td>Finish</td><td id="p-v2-finish"></td></tr>
+              <tr><td>Start</td><td id="p-v1-start"></td><td>Start</td><td id="p-v2-start"></td></tr>
+              <tr><td>Total</td><td id="p-v1-total"></td><td>Total</td><td id="p-v2-total"></td></tr>
+            </tbody>
+          </table>
+
+          <table class="ws-table a4-break-table" aria-label="Breaks and work time">
+            <colgroup><col style="width:62%"><col style="width:38%"></colgroup>
+            <thead><tr><th></th><th></th></tr></thead>
+            <tbody>
+              <tr><td>Break &amp; Admin</td><td id="p-break-admin">1.25</td></tr>
+              <tr><td>Extra Break</td><td id="p-break-extra"></td></tr>
+              <tr><td>POA</td><td></td></tr>
+              <tr><td>Work Time</td><td></td></tr>
+            </tbody>
+          </table>
+
+          <table class="ws-table a4-expenses-table" aria-label="Expenses">
+            <colgroup><col style="width:38%"><col style="width:62%"></colgroup>
+            <thead><tr><th colspan="2">Expenses</th></tr></thead>
+            <tbody>
+              <tr><td>Parking (£)</td><td id="p-exp-parking"></td></tr>
+              <tr><td>Tolls (£)</td><td id="p-exp-tolls"></td></tr>
+              <tr><td>Night Out (Name)</td><td id="p-exp-night-out"></td></tr>
+              <tr><td>Other</td><td id="p-exp-other-shift">Shift Allowance</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Keep hidden data targets used by the existing summary code; they do not alter the payroll printout -->
+        <span id="a4-bottom-logo" class="a4-hidden-data"></span>
+        <span id="p-exp-total" class="a4-hidden-data"></span>
+        <span id="p-exp-average" class="a4-hidden-data"></span>
+
+        <!-- Original paired Comment / Standard area -->
+        <div class="a4-comments-heading">
+          <span>Comment</span><span>Standard</span><span>Comment</span><span>Standard</span>
+        </div>
+        <table class="ws-table a4-comments-table" aria-label="Comment and Standard">
+          <colgroup><col style="width:44.5%"><col style="width:8.5%"><col style="width:38.5%"><col style="width:8.5%"></colgroup>
+          <tbody id="a4-comments-tbody"></tbody>
+          <tfoot><tr>
+            <td class="a4-total-label">Total</td>
+            <td id="p-total-std-left"></td>
+            <td></td>
+            <td id="p-total-std-right"></td>
+          </tr></tfoot>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sticky Mobile Bottom Bar -->
+  <div class="no-print md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-3 py-2 flex items-center justify-between gap-2 shadow-lg">
+    <button type="button" onclick="sharePdfSubjectOnly()"
+      class="flex-1 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 text-white active:scale-95">
+      Share
+    </button>
+    <button type="button" onclick="openSettingsModal()"
+      class="px-4 py-2.5 rounded-xl text-xs font-bold bg-white border border-slate-300 text-slate-700 active:scale-95">
+      ⚙ Settings
+    </button>
+  </div>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl max-w-lg w-full max-h-[92vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Settings</h3>
+          <p class="text-xs text-slate-500">Pre-loaded details for every new sheet. Change them when another driver uses this device.</p>
+        </div>
+        <button type="button" onclick="closeSettingsModal()"
+          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="sm:col-span-2">
+          <label for="set-name" class="block text-xs font-semibold text-slate-700 mb-1">Driver Name</label>
+          <input id="set-name" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+        </div>
+        <div>
+          <label for="set-emp" class="block text-xs font-semibold text-slate-700 mb-1">Employee No.</label>
+          <input id="set-emp" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+        </div>
+        <div>
+          <label for="set-location" class="block text-xs font-semibold text-slate-700 mb-1">Location</label>
+          <input id="set-location" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+        </div>
+        <div>
+          <label for="set-break" class="block text-xs font-semibold text-slate-700 mb-1">Break &amp; Admin (hrs)</label>
+          <input id="set-break" type="text" inputmode="decimal" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+        </div>
+        <div>
+          <label for="set-shift" class="block text-xs font-semibold text-slate-700 mb-1">Shift Allowance text</label>
+          <input id="set-shift" type="text" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+        </div>
+        <div>
+          <label for="set-email-to" class="block text-xs font-semibold text-slate-700 mb-1">Depot Email (copied when you tap Share)</label>
+          <input id="set-email-to" type="email" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+        </div>
+        <div>
+          <label for="set-email-cc" class="block text-xs font-semibold text-slate-700 mb-1">CC (optional)</label>
+          <input id="set-email-cc" type="email" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]" />
+        </div>
+      </div>
+
+      <div>
+        <label for="set-share-mode" class="block text-xs font-semibold text-slate-700 mb-1">Share mode (if Gmail doesn’t get the PDF, try another)</label>
+        <select id="set-share-mode" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#D90429]">
+          <option value="subject">1 — PDF + subject (name &amp; date)</option>
+          <option value="file">2 — PDF only (no subject)</option>
+          <option value="blanktext">3 — PDF + subject + blank text</option>
+        </select>
+      </div>
+
+      <p class="text-xs text-slate-500">Saving also updates the sheet you are working on.</p>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+        <button type="button" onclick="resetSettingsFields()"
+          class="px-3 py-2 rounded-xl text-xs font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition active:scale-95">
+          Restore original details
+        </button>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="closeSettingsModal()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition active:scale-95">
+            Cancel
+          </button>
+          <button type="button" onclick="saveSettingsFromModal()"
+            class="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-[#D90429] hover:bg-[#A5031F] text-white shadow-sm transition active:scale-95">
+            Save
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share problem / retry dialog -->
+  <div id="share-dialog" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-slate-200 p-5 space-y-3">
+      <h3 id="share-dialog-title" class="text-base font-bold text-slate-900"></h3>
+      <p id="share-dialog-detail" class="text-sm text-slate-600 break-words"></p>
+      <div class="flex flex-col gap-2 pt-1">
+        <button type="button" onclick="shareDialogShare()"
+          class="w-full py-2.5 rounded-xl text-sm font-bold bg-indigo-600 text-white active:scale-95">Share PDF</button>
+        <div id="share-dialog-secondary" class="flex flex-col gap-2">
+          <button type="button" onclick="shareDialogDownload()"
+            class="w-full py-2.5 rounded-xl text-sm font-semibold bg-white border border-slate-300 text-slate-700 active:scale-95">Download PDF</button>
+          <button type="button" onclick="shareDialogBlankEmail()"
+            class="w-full py-2.5 rounded-xl text-sm font-semibold bg-white border border-slate-300 text-slate-700 active:scale-95">Open blank email (attach by hand)</button>
+        </div>
+        <button type="button" onclick="closeShareDialog()"
+          class="w-full py-2 rounded-xl text-sm font-semibold text-slate-500 active:scale-95">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div id="history-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+    <div class="bg-white rounded-2xl max-w-xl w-full max-h-[85vh] overflow-y-auto shadow-2xl border border-slate-200 p-4 sm:p-6 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">Saved Shift History</h3>
+          <p class="text-xs text-slate-500">Load or remove archived daily worksheets</p>
+        </div>
+        <button type="button" onclick="closeHistoryModal()"
+          class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center">
+          ✕
+        </button>
+      </div>
+      <div id="history-list" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast-banner"
+    class="no-print hidden fixed bottom-20 md:bottom-6 right-4 z-50 bg-slate-900 text-white text-xs sm:text-sm font-semibold px-4 py-2.5 rounded-xl shadow-xl border border-slate-700">
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'nippon_schenk_timesheet_v1';
+    const HISTORY_KEY = 'nippon_schenk_history_v1';
+    const EMAIL_SETTINGS_KEY = 'nippon_schenk_email_settings_v1';
+    const SETTINGS_KEY = 'nippon_schenk_settings_v1';
+    const DEFAULT_DEPOT_EMAIL = 'StocktonDriverTimesheets-UK@schenk-tanktransport.eu';
+    const MAX_TRIP_ROWS = 11;
+    const COMMENT_ROWS_COUNT = 8;
+
+    const ACTIVITY_PRESETS = [
+      'Driving',
+      'Loading',
+      'Unloading',
+      'Waiting',
+      'Washout / Cleaning',
+      'Yard / Shunt',
+      'Defect Check',
+      'Other'
+    ];
+
+    function getSchenkLogoSVG(heightPx = 32) {
+      return `
+        <svg height="${heightPx}" viewBox="0 0 260 68" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Schenk Tanktransport">
+          <text x="2" y="42" fill="#D90429" font-family="Georgia, 'Times New Roman', serif" font-weight="700" font-size="42" letter-spacing="1.5">SCHENK</text>
+          <rect x="0" y="46" width="258" height="20" fill="#D90429" />
+          <text x="129" y="60" fill="#FFFFFF" font-family="Arial, Helvetica, sans-serif" font-weight="700" font-size="11" letter-spacing="4.2" text-anchor="middle">TANKTRANSPORT</text>
+        </svg>
+      `;
+    }
+
+    function createEmptyTrip() {
+      return {
+        vehicleNo: '',
+        trailerNo: '',
+        customer: '',
+        from: '',
+        depart: '',
+        arrive: '',
+        to: '',
+        activity: '',
+        time: '',
+        tripKm: ''
+      };
+    }
+
+    function createEmptyCommentRow() {
+      return {
+        commentLeft: '',
+        standardLeft: '',
+        commentRight: '',
+        standardRight: ''
+      };
+    }
+
+    // ---- Settings: pre-loaded driver details ----
+    function getFactorySettings() {
+      return { driverName: '', employeeNo: '', location: '', breakAdmin: '1.25', shiftAllowance: 'Shift Allowance', shareMode: 'subject' };
+    }
+
+    function loadSettings() {
+      const base = getFactorySettings();
+      try {
+        const raw = localStorage.getItem(SETTINGS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          Object.keys(base).forEach((k) => { if (typeof parsed[k] === 'string') base[k] = parsed[k]; });
+        }
+      } catch (e) {
+        console.error('Failed to load settings:', e);
+      }
+      return base;
+    }
+
+    function fillSettingsFields(st, email) {
+      document.getElementById('set-name').value = st.driverName;
+      document.getElementById('set-emp').value = st.employeeNo;
+      document.getElementById('set-location').value = st.location;
+      document.getElementById('set-break').value = st.breakAdmin;
+      document.getElementById('set-shift').value = st.shiftAllowance;
+      document.getElementById('set-share-mode').value = st.shareMode;
+      document.getElementById('set-email-to').value = email.to;
+      document.getElementById('set-email-cc').value = email.cc;
+    }
+
+    function openSettingsModal() {
+      fillSettingsFields(loadSettings(), loadEmailSettings());
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function resetSettingsFields() {
+      fillSettingsFields(getFactorySettings(), { to: DEFAULT_DEPOT_EMAIL, cc: '' });
+    }
+
+    function saveSettingsFromModal() {
+      const val = (id) => document.getElementById(id).value.trim();
+      const st = {
+        driverName: val('set-name'),
+        employeeNo: val('set-emp'),
+        location: val('set-location'),
+        breakAdmin: val('set-break'),
+        shiftAllowance: val('set-shift'),
+        shareMode: document.getElementById('set-share-mode').value || 'subject'
+      };
+      const email = { to: val('set-email-to') || DEFAULT_DEPOT_EMAIL, cc: val('set-email-cc') };
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(st));
+        localStorage.setItem(EMAIL_SETTINGS_KEY, JSON.stringify(email));
+      } catch (e) {
+        console.error('Failed to save settings:', e);
+      }
+
+      // Apply to the sheet currently open as well
+      syncStateFromInputs();
+      appState.driverName = st.driverName;
+      appState.employeeNo = st.employeeNo;
+      appState.location = st.location;
+      appState.breaks.admin = st.breakAdmin;
+      appState.expenses.shiftAllowance = st.shiftAllowance;
+      saveState();
+      populateInputsFromState();
+      closeSettingsModal();
+      showToast('Settings saved');
+    }
+
+    // Registrations / trailer numbers are always capitals (keeps the cursor where it was)
+    function forceUpper(el) {
+      const start = el.selectionStart, end = el.selectionEnd;
+      const up = el.value.toUpperCase();
+      if (el.value !== up) {
+        el.value = up;
+        try { el.setSelectionRange(start, end); } catch (e) {}
+      }
+    }
+
+    function getDefaultState() {
+      return {
+        driverName: loadSettings().driverName,
+        employeeNo: loadSettings().employeeNo,
+        location: loadSettings().location,
+        dayDate: '',
+        startTime: '',
+        finishTime: '',
+        trips: [createEmptyTrip()],
+        speedo: {
+          v1Veh: '',
+          v1Finish: '',
+          v1Start: '',
+          v2Veh: '',
+          v2Finish: '',
+          v2Start: ''
+        },
+        breaks: {
+          admin: loadSettings().breakAdmin,
+          extra: ''
+        },
+        expenses: {
+          parking: '',
+          tolls: '',
+          nightOut: '',
+          other: '',
+          shiftAllowance: loadSettings().shiftAllowance,
+          average: false
+        },
+        comments: Array.from({ length: COMMENT_ROWS_COUNT }, () => createEmptyCommentRow())
+      };
+    }
+
+    let appState = loadState();
+    let toastTimer = null;
+    let lastGeneratedPdf = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return getDefaultState();
+        const parsed = JSON.parse(raw);
+        const def = getDefaultState();
+        const trips = Array.isArray(parsed.trips) && parsed.trips.length > 0
+          ? parsed.trips.slice(0, MAX_TRIP_ROWS).map(t => ({ ...createEmptyTrip(), ...t }))
+          : def.trips;
+        const comments = Array.from({ length: COMMENT_ROWS_COUNT }, (_, idx) => ({
+          ...createEmptyCommentRow(),
+          ...(Array.isArray(parsed.comments) && parsed.comments[idx] ? parsed.comments[idx] : {})
+        }));
+        return {
+          ...def,
+          ...parsed,
+          trips,
+          speedo: { ...def.speedo, ...(parsed.speedo || {}) },
+          breaks: { ...def.breaks, ...(parsed.breaks || {}) },
+          expenses: { ...def.expenses, ...(parsed.expenses || {}) },
+          comments
+        };
+      } catch (e) {
+        console.error('Failed to load state:', e);
+        return getDefaultState();
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+        if (typeof schedulePdfPrewarm === 'function') schedulePdfPrewarm();
+        const badge = document.getElementById('save-status-badge');
+        if (badge) {
+          badge.innerHTML = `<span class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span><span>Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>`;
+        }
+      } catch (e) {
+        console.error('Failed to save state:', e);
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast-banner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 3200);
+    }
+
+    // Accepts "1.25", "1,25" (comma as decimal point) and "1,234" (thousands separator)
+    function normalizeNumberString(val) {
+      let t = String(val ?? '').trim().replace(/\s+/g, '');
+      if (t.includes(',') && !t.includes('.')) {
+        t = /^[^,]*,\d{1,2}$/.test(t) ? t.replace(',', '.') : t.replace(/,/g, '');
+      } else {
+        t = t.replace(/,/g, '');
+      }
+      return t;
+    }
+
+    function parseNum(val) {
+      const n = parseFloat(normalizeNumberString(val));
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function hasNum(val) {
+      return val !== null && val !== undefined && String(val).trim() !== '' && Number.isFinite(parseFloat(normalizeNumberString(val)));
+    }
+
+    function fmtDec(num, decimals = 2) {
+      return Number(num || 0).toFixed(decimals);
+    }
+
+    function computeCalculations() {
+      let activeTrips = 0;
+      let totalTripKm = 0;
+
+      const computedTrips = appState.trips.map(t => {
+        const hasAny = Object.values(t).some(v => String(v ?? '').trim() !== '');
+        if (hasAny) activeTrips += 1;
+        if (hasNum(t.tripKm)) totalTripKm += parseNum(t.tripKm);
+        return { ...t };
+      });
+
+      const v1Diff = (hasNum(appState.speedo.v1Finish) && hasNum(appState.speedo.v1Start))
+        ? Number((parseNum(appState.speedo.v1Finish) - parseNum(appState.speedo.v1Start)).toFixed(1))
+        : 0;
+      const v2Diff = (hasNum(appState.speedo.v2Finish) && hasNum(appState.speedo.v2Start))
+        ? Number((parseNum(appState.speedo.v2Finish) - parseNum(appState.speedo.v2Start)).toFixed(1))
+        : 0;
+      const speedoCombined = Number((v1Diff + v2Diff).toFixed(1));
+
+      const adminBreak = parseNum(appState.breaks.admin);
+      const extraBreak = parseNum(appState.breaks.extra);
+      const combinedBreaks = Number((adminBreak + extraBreak).toFixed(2));
+
+      let commentStdSum = 0;
+      appState.comments.forEach(row => {
+        if (hasNum(row.standardLeft)) commentStdSum += parseNum(row.standardLeft);
+        if (hasNum(row.standardRight)) commentStdSum += parseNum(row.standardRight);
+      });
+
+      const bottomTotal = Number((commentStdSum + combinedBreaks).toFixed(2));
+
+      const parking = parseNum(appState.expenses.parking);
+      const tolls = parseNum(appState.expenses.tolls);
+      const expensesTotal = Number((parking + tolls).toFixed(2));
+
+      return {
+        activeTrips,
+        totalTripKm,
+        computedTrips,
+        v1Diff,
+        v2Diff,
+        speedoCombined,
+        adminBreak,
+        extraBreak,
+        combinedBreaks,
+        bottomTotal,
+        expensesTotal
+      };
+    }
+
+    function populateInputsFromState() {
+      document.getElementById('meta-name').value = appState.driverName || '';
+      document.getElementById('meta-emp').value = appState.employeeNo || '';
+      document.getElementById('meta-location').value = appState.location || '';
+      document.getElementById('meta-date').value = appState.dayDate || '';
+      document.getElementById('meta-start').value = appState.startTime || '';
+      document.getElementById('meta-finish').value = appState.finishTime || '';
+
+      document.getElementById('speedo-v1-veh').value = appState.speedo.v1Veh || '';
+      document.getElementById('speedo-v1-finish').value = appState.speedo.v1Finish || '';
+      document.getElementById('speedo-v1-start').value = appState.speedo.v1Start || '';
+      document.getElementById('speedo-v2-veh').value = appState.speedo.v2Veh || '';
+      document.getElementById('speedo-v2-finish').value = appState.speedo.v2Finish || '';
+      document.getElementById('speedo-v2-start').value = appState.speedo.v2Start || '';
+
+      document.getElementById('break-admin').value = appState.breaks.admin ?? '';
+      document.getElementById('break-extra').value = appState.breaks.extra ?? '';
+
+      document.getElementById('exp-parking').value = appState.expenses.parking || '';
+      document.getElementById('exp-tolls').value = appState.expenses.tolls || '';
+      document.getElementById('exp-night-out').value = appState.expenses.nightOut || '';
+      document.getElementById('exp-other').value = appState.expenses.other || '';
+      document.getElementById('exp-shift-allowance').value = appState.expenses.shiftAllowance || '';
+      document.getElementById('exp-average-chk').checked = Boolean(appState.expenses.average);
+
+      renderTrips();
+      renderComments();
+      refreshAllCalculationsAndPreview();
+    }
+
+    function syncStateFromInputs() {
+      appState.driverName = document.getElementById('meta-name').value;
+      appState.employeeNo = document.getElementById('meta-emp').value;
+      appState.location = document.getElementById('meta-location').value;
+      appState.dayDate = document.getElementById('meta-date').value;
+      appState.startTime = document.getElementById('meta-start').value;
+      appState.finishTime = document.getElementById('meta-finish').value;
+
+      appState.speedo.v1Veh = document.getElementById('speedo-v1-veh').value;
+      appState.speedo.v1Finish = document.getElementById('speedo-v1-finish').value;
+      appState.speedo.v1Start = document.getElementById('speedo-v1-start').value;
+      appState.speedo.v2Veh = document.getElementById('speedo-v2-veh').value;
+      appState.speedo.v2Finish = document.getElementById('speedo-v2-finish').value;
+      appState.speedo.v2Start = document.getElementById('speedo-v2-start').value;
+
+      appState.breaks.admin = document.getElementById('break-admin').value;
+      appState.breaks.extra = document.getElementById('break-extra').value;
+
+      appState.expenses.parking = document.getElementById('exp-parking').value;
+      appState.expenses.tolls = document.getElementById('exp-tolls').value;
+      appState.expenses.nightOut = document.getElementById('exp-night-out').value;
+      appState.expenses.other = document.getElementById('exp-other').value;
+      appState.expenses.shiftAllowance = document.getElementById('exp-shift-allowance').value;
+      appState.expenses.average = Boolean(document.getElementById('exp-average-chk').checked);
+    }
+
+    function handleMetaChange() {
+      syncStateFromInputs();
+      saveState();
+      syncPrintPreview();
+    }
+
+    function handleSummaryChange() {
+      syncStateFromInputs();
+      saveState();
+      refreshAllCalculationsAndPreview();
+    }
+
+    function renderTrips() {
+      const container = document.getElementById('trips-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      appState.trips.forEach((trip, idx) => {
+        const card = document.createElement('div');
+        card.className = 'rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3';
+        const presetOptions = ACTIVITY_PRESETS.map(p =>
+          `<option value="${p.replace(/"/g, '&quot;')}" ${trip.activity === p ? 'selected' : ''}>${p}</option>`
+        ).join('');
+
+        card.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-slate-900 text-white text-xs font-bold flex items-center justify-center">${idx + 1}</span>
+              <span class="text-xs font-bold text-slate-800">Trip / Activity Leg #${idx + 1}</span>
+              ${(trip.from || trip.to) ? `<span class="hidden sm:inline text-xs text-slate-500">• ${escapeHtml(trip.from || '?')} → ${escapeHtml(trip.to || '?')}</span>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" onclick="duplicateTripRow(${idx})"
+                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-100">
+                Duplicate
+              </button>
+              ${appState.trips.length > 1 ? `
+                <button type="button" onclick="removeTripRow(${idx})"
+                  class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100">
+                  Remove
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Vehicle No.</label>
+              <input type="text" autocapitalize="characters" value="${escapeAttr(trip.vehicleNo)}" oninput="forceUpper(this); updateTripField(${idx}, 'vehicleNo', this.value)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Trailer No.</label>
+              <input type="text" autocapitalize="characters" value="${escapeAttr(trip.trailerNo)}" oninput="forceUpper(this); updateTripField(${idx}, 'trailerNo', this.value)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Customer</label>
+              <input type="text" value="${escapeAttr(trip.customer)}" oninput="updateTripField(${idx}, 'customer', this.value)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">From</label>
+              <input type="text" value="${escapeAttr(trip.from)}" oninput="updateTripField(${idx}, 'from', this.value)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Depart</label>
+              <div class="flex gap-1">
+                <input type="text" value="${escapeAttr(trip.depart)}" oninput="updateTripField(${idx}, 'depart', this.value)"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-sm" />
+                <button type="button" onclick="stampTripNow(${idx}, 'depart')"
+                  class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 shrink-0">Now</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Arrive</label>
+              <div class="flex gap-1">
+                <input type="text" value="${escapeAttr(trip.arrive)}" oninput="updateTripField(${idx}, 'arrive', this.value)"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-2 py-1.5 text-sm" />
+                <button type="button" onclick="stampTripNow(${idx}, 'arrive')"
+                  class="px-2 py-1 rounded-lg text-[10px] font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 shrink-0">Now</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">To</label>
+              <input type="text" value="${escapeAttr(trip.to)}" oninput="updateTripField(${idx}, 'to', this.value)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Activity</label>
+              <div class="space-y-1">
+                <select onchange="updateTripField(${idx}, 'activity', this.value); renderTrips();"
+                  class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs">
+                  <option value="">— Preset —</option>
+                  ${presetOptions}
+                </select>
+                <input type="text" placeholder="Activity text" value="${escapeAttr(trip.activity)}"
+                  oninput="updateTripField(${idx}, 'activity', this.value)"
+                  class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Time</label>
+              <input type="text" value="${escapeAttr(trip.time)}" oninput="updateTripField(${idx}, 'time', this.value)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-semibold text-slate-600 mb-0.5">Trip KM</label>
+              <input type="text" inputmode="decimal" autocomplete="off" value="${escapeAttr(trip.tripKm)}" oninput="updateTripField(${idx}, 'tripKm', this.value)"
+                class="w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function updateTripField(idx, field, value) {
+      if (!appState.trips[idx]) return;
+      appState.trips[idx][field] = value;
+      saveState();
+      refreshAllCalculationsAndPreview();
+    }
+
+    function addTripRow() {
+      if (appState.trips.length >= MAX_TRIP_ROWS) {
+        showToast(`Maximum of ${MAX_TRIP_ROWS} trip rows reached`);
+        return;
+      }
+      appState.trips.push(createEmptyTrip());
+      saveState();
+      renderTrips();
+      refreshAllCalculationsAndPreview();
+    }
+
+    function duplicateTripRow(idx) {
+      if (appState.trips.length >= MAX_TRIP_ROWS) {
+        showToast(`Maximum of ${MAX_TRIP_ROWS} trip rows reached`);
+        return;
+      }
+      const copy = { ...appState.trips[idx] };
+      appState.trips.splice(idx + 1, 0, copy);
+      saveState();
+      renderTrips();
+      refreshAllCalculationsAndPreview();
+    }
+
+    function removeTripRow(idx) {
+      if (appState.trips.length <= 1) return;
+      appState.trips.splice(idx, 1);
+      saveState();
+      renderTrips();
+      refreshAllCalculationsAndPreview();
+    }
+
+    function copyPreviousVehicleTrailer() {
+      const source = appState.trips.find(t => t.vehicleNo || t.trailerNo);
+      if (!source) {
+        showToast('No vehicle or trailer entered yet');
+        return;
+      }
+      appState.trips.forEach(t => {
+        if (!t.vehicleNo && source.vehicleNo) t.vehicleNo = source.vehicleNo;
+        if (!t.trailerNo && source.trailerNo) t.trailerNo = source.trailerNo;
+      });
+      saveState();
+      renderTrips();
+      refreshAllCalculationsAndPreview();
+      showToast('Cloned vehicle & trailer numbers');
+    }
+
+    function stampTripNow(idx, field) {
+      const nowStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      updateTripField(idx, field, nowStr);
+      renderTrips();
+    }
+
+    function stampNow(inputId) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      el.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+      handleMetaChange();
+    }
+
+    function setTodayDate() {
+      const d = new Date();
+      const dayName = d.toLocaleDateString('en-GB', { weekday: 'short' });
+      const formatted = `${dayName} ${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+      document.getElementById('meta-date').value = formatted;
+      handleMetaChange();
+      showToast(`Date set to ${formatted}`);
+    }
+
+    function renderComments() {
+      const container = document.getElementById('comments-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      appState.comments.forEach((row, idx) => {
+        const line = document.createElement('div');
+        line.className = 'grid grid-cols-1 md:grid-cols-2 gap-2.5 rounded-xl bg-slate-50 p-2.5 border border-slate-200';
+        line.innerHTML = `
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-400 w-5">${idx + 1}.</span>
+            <input type="text" placeholder="Comment" value="${escapeAttr(row.commentLeft)}"
+              oninput="updateCommentField(${idx}, 'commentLeft', this.value)"
+              class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+            <input type="text" inputmode="decimal" autocomplete="off" placeholder="Standard" value="${escapeAttr(row.standardLeft)}"
+              oninput="updateCommentField(${idx}, 'standardLeft', this.value)"
+              class="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-center" />
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold text-slate-400 w-5">${idx + 1}b</span>
+            <input type="text" placeholder="Comment" value="${escapeAttr(row.commentRight)}"
+              oninput="updateCommentField(${idx}, 'commentRight', this.value)"
+              class="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm" />
+            <input type="text" inputmode="decimal" autocomplete="off" placeholder="Standard" value="${escapeAttr(row.standardRight)}"
+              oninput="updateCommentField(${idx}, 'standardRight', this.value)"
+              class="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-center" />
+          </div>
+        `;
+        container.appendChild(line);
+      });
+    }
+
+    function updateCommentField(idx, field, value) {
+      if (!appState.comments[idx]) return;
+      appState.comments[idx][field] = value;
+      saveState();
+      refreshAllCalculationsAndPreview();
+    }
+
+    function refreshAllCalculationsAndPreview() {
+      const calc = computeCalculations();
+
+      document.getElementById('speedo-v1-total').value =
+        (hasNum(appState.speedo.v1Finish) && hasNum(appState.speedo.v1Start)) ? String(calc.v1Diff) : '';
+      document.getElementById('speedo-v2-total').value =
+        (hasNum(appState.speedo.v2Finish) && hasNum(appState.speedo.v2Start)) ? String(calc.v2Diff) : '';
+
+      document.getElementById('combined-breaks-readout').textContent = fmtDec(calc.combinedBreaks);
+      document.getElementById('entry-bottom-total').textContent = fmtDec(calc.bottomTotal);
+
+      document.getElementById('kpi-trips').textContent = `${calc.activeTrips} / ${MAX_TRIP_ROWS}`;
+      document.getElementById('kpi-speedo').textContent = `${calc.speedoCombined} km`;
+      document.getElementById('kpi-trip-km').textContent = `Trip KM Sum: ${calc.totalTripKm}`;
+      document.getElementById('kpi-expenses').textContent = `£${fmtDec(calc.expensesTotal)}`;
+      document.getElementById('kpi-night-out').textContent = `Night Out: ${appState.expenses.nightOut || '—'}`;
+      document.getElementById('kpi-standard-total').textContent = fmtDec(calc.bottomTotal);
+      document.getElementById('kpi-breaks-detail').textContent = `Includes Breaks: ${fmtDec(calc.combinedBreaks)}`;
+      document.getElementById('speedo-total-badge').textContent = `Total: ${calc.speedoCombined}`;
+
+      syncPrintPreview(calc);
+    }
+
+    function syncPrintPreview(precomputed = null) {
+      const calc = precomputed || computeCalculations();
+
+      document.getElementById('p-name').textContent = appState.driverName || '';
+      document.getElementById('p-emp').textContent = appState.employeeNo || '';
+      document.getElementById('p-location').textContent = appState.location || '';
+      document.getElementById('p-date').textContent = appState.dayDate || '';
+      document.getElementById('p-start').textContent = appState.startTime || '';
+      document.getElementById('p-finish').textContent = appState.finishTime || '';
+
+      const tbody = document.getElementById('a4-trips-tbody');
+      tbody.innerHTML = '';
+      for (let i = 0; i < MAX_TRIP_ROWS; i++) {
+        const t = calc.computedTrips[i] || createEmptyTrip();
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="text-center">${escapeHtml((t.vehicleNo || '').toUpperCase())}</td>
+          <td class="text-center">${escapeHtml((t.trailerNo || '').toUpperCase())}</td>
+          <td>${escapeHtml(t.customer)}</td>
+          <td>${escapeHtml(t.from)}</td>
+          <td class="text-center">${escapeHtml(t.depart)}</td>
+          <td class="text-center">${escapeHtml(t.arrive)}</td>
+          <td>${escapeHtml(t.to)}</td>
+          <td></td>
+          <td>${escapeHtml(t.activity)}</td>
+          <td class="text-center">${escapeHtml(t.time)}</td>
+          <td class="text-right">${escapeHtml(t.tripKm)}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+
+      document.getElementById('p-v1-veh').textContent = (appState.speedo.v1Veh || '').toUpperCase();
+      document.getElementById('p-v1-finish').textContent = appState.speedo.v1Finish || '';
+      document.getElementById('p-v1-start').textContent = appState.speedo.v1Start || '';
+      document.getElementById('p-v1-total').textContent =
+        (hasNum(appState.speedo.v1Finish) && hasNum(appState.speedo.v1Start)) ? String(calc.v1Diff) : '';
+
+      document.getElementById('p-v2-veh').textContent = (appState.speedo.v2Veh || '').toUpperCase();
+      document.getElementById('p-v2-finish').textContent = appState.speedo.v2Finish || '';
+      document.getElementById('p-v2-start').textContent = appState.speedo.v2Start || '';
+      document.getElementById('p-v2-total').textContent =
+        (hasNum(appState.speedo.v2Finish) && hasNum(appState.speedo.v2Start)) ? String(calc.v2Diff) : '';
+
+      document.getElementById('p-break-admin').textContent = appState.breaks.admin || '';
+      document.getElementById('p-break-extra').textContent = appState.breaks.extra || '';
+
+      document.getElementById('p-exp-parking').textContent = appState.expenses.parking || '';
+      document.getElementById('p-exp-tolls').textContent = appState.expenses.tolls || '';
+      document.getElementById('p-exp-night-out').textContent = appState.expenses.nightOut || '';
+      document.getElementById('p-exp-total').textContent = fmtDec(calc.expensesTotal);
+      const otherParts = [appState.expenses.other, appState.expenses.shiftAllowance].filter(Boolean);
+      document.getElementById('p-exp-other-shift').textContent = otherParts.join(' — ');
+      document.getElementById('p-exp-average').textContent = appState.expenses.average ? '✓' : '';
+
+      const cTbody = document.getElementById('a4-comments-tbody');
+      cTbody.innerHTML = '';
+      for (let i = 0; i < COMMENT_ROWS_COUNT; i++) {
+        const row = appState.comments[i] || createEmptyCommentRow();
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="text-[8px] px-1.5 py-0.5">${escapeHtml(row.commentLeft)}</td>
+          <td class="text-[8px] text-center px-1 py-0.5">${escapeHtml(row.standardLeft)}</td>
+          <td class="text-[8px] px-1.5 py-0.5">${escapeHtml(row.commentRight)}</td>
+          <td class="text-[8px] text-center px-1 py-0.5">${escapeHtml(row.standardRight)}</td>
+        `;
+        cTbody.appendChild(tr);
+      }
+
+      document.getElementById('p-total-std-left').innerHTML = appState.expenses.average
+        ? `<span class="a4-crossed-total">${fmtDec(calc.bottomTotal)}</span><span class="a4-average-total">Average</span>`
+        : fmtDec(calc.bottomTotal);
+      document.getElementById('p-total-std-right').textContent = '';
+    }
+
+    function switchView(viewName) {
+      const entryEl = document.getElementById('view-entry');
+      const previewEl = document.getElementById('view-preview');
+      const btnEntry = document.getElementById('btn-tab-entry');
+      const btnPreview = document.getElementById('btn-tab-preview');
+
+      syncStateFromInputs();
+      syncPrintPreview();
+
+      if (viewName === 'preview') {
+        entryEl.classList.add('hidden');
+        previewEl.classList.remove('hidden');
+        btnPreview.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white shadow-sm transition active:scale-95';
+        btnEntry.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition active:scale-95';
+      } else {
+        previewEl.classList.add('hidden');
+        entryEl.classList.remove('hidden');
+        btnEntry.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 text-white shadow-sm transition active:scale-95';
+        btnPreview.className = 'px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition active:scale-95';
+      }
+    }
+
+    function resetCurrentForm() {
+      appState = getDefaultState();
+      saveState();
+      populateInputsFromState();
+      showToast('Worksheet reset to default');
+    }
+
+    function archiveAndNewShift() {
+      syncStateFromInputs();
+      try {
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        const calc = computeCalculations();
+        list.unshift({
+          id: Date.now(),
+          savedAt: new Date().toLocaleString(),
+          dayDate: appState.dayDate || 'Undated',
+          driverName: appState.driverName || loadSettings().driverName,
+          employeeNo: appState.employeeNo || loadSettings().employeeNo,
+          location: appState.location || loadSettings().location,
+          tripsCount: calc.activeTrips,
+          total: fmtDec(calc.bottomTotal),
+          data: JSON.parse(JSON.stringify(appState))
+        });
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 30)));
+      } catch (e) {
+        console.error('Failed to archive shift:', e);
+      }
+
+      const prevVeh1 = appState.speedo.v1Veh || appState.trips[0]?.vehicleNo || '';
+      const prevTrailer = appState.trips[0]?.trailerNo || '';
+      appState = getDefaultState();
+      appState.speedo.v1Veh = prevVeh1;
+      if (prevTrailer) appState.trips[0].trailerNo = prevTrailer;
+      saveState();
+      populateInputsFromState();
+      showToast('Archived to History & started new day');
+    }
+
+    function openHistoryModal() {
+      renderHistoryList();
+      document.getElementById('history-modal').classList.remove('hidden');
+    }
+
+    function closeHistoryModal() {
+      document.getElementById('history-modal').classList.add('hidden');
+    }
+
+    function renderHistoryList() {
+      const container = document.getElementById('history-list');
+      let list = [];
+      try {
+        list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      } catch (e) {
+        list = [];
+      }
+
+      if (!list.length) {
+        container.innerHTML = `<div class="text-sm text-slate-500 text-center py-6">No archived shifts yet.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map(item => `
+        <div class="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 bg-slate-50">
+          <div class="min-w-0">
+            <div class="text-sm font-bold text-slate-900 truncate">${escapeHtml(item.dayDate)} • ${escapeHtml(item.driverName)}</div>
+            <div class="text-xs text-slate-500">Location: ${escapeHtml(item.location)} • Trips: ${item.tripsCount} • Total: ${escapeHtml(item.total)}</div>
+            <div class="text-[11px] text-slate-400">Saved: ${escapeHtml(item.savedAt)}</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="loadHistoryItem(${item.id})"
+              class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 text-white hover:bg-slate-800">
+              Load
+            </button>
+            <button type="button" onclick="deleteHistoryItem(${item.id})"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100">
+              Delete
+            </button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function loadHistoryItem(id) {
+      try {
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        const found = list.find(x => x.id === id);
+        if (!found || !found.data) return;
+        appState = { ...getDefaultState(), ...found.data };
+        saveState();
+        populateInputsFromState();
+        closeHistoryModal();
+        showToast('Loaded shift from history');
+      } catch (e) {
+        console.error('Error loading history item:', e);
+      }
+    }
+
+    function deleteHistoryItem(id) {
+      try {
+        const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]').filter(x => x.id !== id);
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+        renderHistoryList();
+      } catch (e) {
+        console.error('Error deleting history item:', e);
+      }
+    }
+
+    function loadEmailSettings() {
+      try {
+        const raw = localStorage.getItem(EMAIL_SETTINGS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            to: (parsed.to && parsed.to.trim()) ? parsed.to.trim() : DEFAULT_DEPOT_EMAIL,
+            cc: parsed.cc || ''
+          };
+        }
+      } catch (e) {
+        console.error('Failed to load email settings:', e);
+      }
+      return { to: DEFAULT_DEPOT_EMAIL, cc: '' };
+    }
+
+    // Subject containing only the driver's name and date
+    function buildNameDateSubject() {
+      const driver = (appState.driverName || 'Driver').trim();
+      const dateStr = (appState.dayDate || new Date().toLocaleDateString('en-GB')).trim();
+      return `${driver} - ${dateStr}`;
+    }
+
+    function buildMailtoHref(to, cc, subject, body) {
+      const params = new URLSearchParams();
+      if (cc) params.set('cc', cc);
+      params.set('subject', subject);
+      params.set('body', body || '');
+      return `mailto:${encodeURIComponent(to)}?${params.toString().replace(/\+/g, '%20')}`;
+    }
+
+    function copyTextToClipboard(text) {
+      if (!text) return;
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+      } catch (e) {
+        console.error('Clipboard copy failed:', e);
+      }
+    }
+
+    function triggerBlobDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    }
+
+    // Rasterise the (tiny, static) logo SVG to a PNG so it can be placed in the PDF.
+    function svgElementToPngDataUrl(svgEl, widthPx, heightPx, density) {
+      return new Promise((resolve) => {
+        try {
+          const clone = svgEl.cloneNode(true);
+          clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+          clone.setAttribute('width', widthPx);
+          clone.setAttribute('height', heightPx);
+          const xml = new XMLSerializer().serializeToString(clone);
+          const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
+          const img = new Image();
+          img.onload = () => {
+            const c = document.createElement('canvas');
+            c.width = Math.round(widthPx * density);
+            c.height = Math.round(heightPx * density);
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            URL.revokeObjectURL(url);
+            resolve(c.toDataURL('image/png'));
+          };
+          img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+          img.src = url;
+        } catch (e) { resolve(null); }
+      });
+    }
+
+    // Builds the PDF as real vector text + lines, positioned from the on-screen A4 sheet.
+    // (The old html2canvas screenshot drew text a few pixels too low, which clipped it in
+    // every cell, and produced a ~14 MB PDF.)
+    async function renderSheetToPdf(sheetEl) {
+      const { jsPDF } = window.jspdf;
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4', compress: true });
+      const PAGE_W = 297, PAGE_H = 210;
+      const sr = sheetEl.getBoundingClientRect();
+      const k = Math.min(PAGE_W / sr.width, PAGE_H / sr.height);   // mm per CSS px
+      const X = (px) => (px - sr.left) * k;
+      const Y = (px) => (px - sr.top) * k;
+      const PT_PER_MM = 72 / 25.4;
+
+      // 1) Table borders
+      pdf.setDrawColor(0, 0, 0);
+      pdf.setLineWidth(1 * k);
+      sheetEl.querySelectorAll('.ws-table td, .ws-table th').forEach((cell) => {
+        const r = cell.getBoundingClientRect();
+        if (r.width < 1 || r.height < 1) return;
+        pdf.rect(X(r.left), Y(r.top), r.width * k, r.height * k, 'S');
+      });
+
+      // 2) Text, line by line, from the real layout
+      const clean = (t) => t.replace(/\u00a0/g, ' ');
+      const range = document.createRange();
+      const walker = document.createTreeWalker(sheetEl, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const text = node.nodeValue;
+        if (!text || !text.trim()) continue;
+        const parent = node.parentElement;
+        if (!parent || parent.closest('svg') || parent.closest('.a4-hidden-data')) continue;
+        const cs = getComputedStyle(parent);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+
+        // group characters into visual lines using each character's own box
+        const lines = [];
+        for (let i = 0; i < text.length; i++) {
+          range.setStart(node, i); range.setEnd(node, i + 1);
+          const rc = range.getBoundingClientRect();
+          if (!rc.width && !rc.height) continue;           // collapsed whitespace
+          const last = lines[lines.length - 1];
+          if (last && Math.abs(rc.top - last.top) < 2) { last.str += text[i]; last.right = rc.right; }
+          else lines.push({ str: text[i], left: rc.left, right: rc.right, top: rc.top, bottom: rc.bottom });
+        }
+
+        const fontPx = parseFloat(cs.fontSize) || 12;
+        const bold = (parseInt(cs.fontWeight, 10) || 400) >= 600;
+        const m = cs.color.match(/\d+(\.\d+)?/g) || [0, 0, 0];
+        pdf.setFont('helvetica', bold ? 'bold' : 'normal');
+        pdf.setFontSize(fontPx * k * PT_PER_MM);
+        pdf.setTextColor(+m[0], +m[1], +m[2]);
+        const struck = (cs.textDecorationLine || '').includes('line-through');
+
+        lines.forEach((ln) => {
+          let str = clean(ln.str).replace(/\s+$/, '');
+          if (!str) return;
+          // Trim text that would run past its cell, like the on-screen sheet does
+          const cell = parent.closest('td, th');
+          if (cell) {
+            const cr = cell.getBoundingClientRect();
+            const padR = parseFloat(getComputedStyle(cell).paddingRight) || 0;
+            const avail = (cr.right - padR - ln.left) * k;
+            if (pdf.getTextWidth(str) > avail) {
+              while (str.length > 1 && pdf.getTextWidth(str + '...') > avail) str = str.slice(0, -1);
+              str = str.replace(/\s+$/, '') + '...';
+            }
+          }
+          const h = ln.bottom - ln.top;
+          const baselinePx = ln.top + h * 0.81;             // Arial: ascent 0.905 / (ascent+descent 1.117)
+          pdf.text(str, X(ln.left), Y(baselinePx), { baseline: 'alphabetic' });
+          if (struck) {
+            pdf.setDrawColor(+m[0], +m[1], +m[2]);
+            pdf.setLineWidth(Math.max(0.15, fontPx * k * 0.06));
+            const yy = Y(baselinePx - fontPx * 0.3);
+            pdf.line(X(ln.left), yy, X(ln.right), yy);
+            pdf.setDrawColor(0, 0, 0);
+          }
+        });
+      }
+
+      // 3) Logo
+      const logoSvg = sheetEl.querySelector('#a4-top-logo svg');
+      if (logoSvg) {
+        const lr = logoSvg.getBoundingClientRect();
+        if (lr.width > 1 && lr.height > 1) {
+          const png = await svgElementToPngDataUrl(logoSvg, lr.width, lr.height, 4);
+          if (png) pdf.addImage(png, 'PNG', X(lr.left), Y(lr.top), lr.width * k, lr.height * k);
+        }
+      }
+      return pdf;
+    }
+
+    async function generateWorksheetAttachmentFile() {
+      syncStateFromInputs();
+      syncPrintPreview();
+      const safeDate = (appState.dayDate || new Date().toISOString().slice(0, 10)).replace(/[^a-zA-Z0-9_-]/g, '_');
+      const safeName = (appState.driverName || 'Driver').trim().replace(/\s+/g, '_').replace(/[^a-zA-Z0-9_-]/g, '');
+      const filename = `Schenk-Nippon-Timesheet-${safeName}-${safeDate}.pdf`;
+
+      const sheetEl = document.getElementById('a4-worksheet-sheet');
+      if (sheetEl && window.jspdf && window.jspdf.jsPDF) {
+        const previewView = document.getElementById('view-preview');
+        const wasHidden = previewView && previewView.classList.contains('hidden');
+        let origStyles = null;
+
+        if (wasHidden) {
+          origStyles = {
+            position: previewView.style.position,
+            left: previewView.style.left,
+            top: previewView.style.top,
+            width: previewView.style.width,
+            opacity: previewView.style.opacity,
+            pointerEvents: previewView.style.pointerEvents
+          };
+          previewView.classList.remove('hidden');
+          previewView.style.position = 'fixed';
+          previewView.style.left = '-10000px';
+          previewView.style.top = '0';
+          previewView.style.width = '297mm';
+          previewView.style.opacity = '1';
+          previewView.style.pointerEvents = 'none';
+        }
+
+        try {
+          const pdf = await renderSheetToPdf(sheetEl);
+          const pdfBlob = pdf.output('blob');
+          const pdfFile = new File([pdfBlob], filename, { type: 'application/pdf' });
+          return { file: pdfFile, blob: pdfBlob, filename };
+        } catch (err) {
+          console.error('PDF generation failed:', err);
+          showToast('PDF export error — please try Print / Save PDF');
+          return null;
+        } finally {
+          if (wasHidden && origStyles) {
+            previewView.classList.add('hidden');
+            previewView.style.position = origStyles.position;
+            previewView.style.left = origStyles.left;
+            previewView.style.top = origStyles.top;
+            previewView.style.width = origStyles.width;
+            previewView.style.opacity = origStyles.opacity;
+            previewView.style.pointerEvents = origStyles.pointerEvents;
+          }
+        }
+      }
+      showToast('PDF generator still loading — please try again in a second');
+      return null;
+    }
+
+    function openMailtoSafely(to, cc, subject, body) {
+      const href = buildMailtoHref(to, cc, subject, body);
+      const link = document.createElement('a');
+      link.href = href;
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    // ---- Share PDF: attachment only (subject = name + date, empty body) ----
+    // The PDF is pre-built in the background so navigator.share() can be called
+    // straight from the tap. Building it after the tap takes several seconds, which
+    // makes the browser reject the share (user-activation expired) and the old code
+    // then fell back to a mailto: link that can never carry an attachment.
+    let pdfCache = null;        // { sig, attachment }
+    let pdfBuildPromise = null;
+    let pdfPrewarmTimer = null;
+
+    function currentPdfSignature() {
+      try { return JSON.stringify(appState); } catch (e) { return String(Date.now()); }
+    }
+
+    async function ensureFreshPdf() {
+      if (pdfCache && pdfCache.sig === currentPdfSignature()) return pdfCache.attachment;
+      if (pdfBuildPromise) return pdfBuildPromise;
+      pdfBuildPromise = (async () => {
+        const attachment = await generateWorksheetAttachmentFile();
+        if (attachment) {
+          pdfCache = { sig: currentPdfSignature(), attachment };
+          lastGeneratedPdf = attachment;
+        }
+        return attachment;
+      })();
+      try { return await pdfBuildPromise; } finally { pdfBuildPromise = null; }
+    }
+
+    function schedulePdfPrewarm() {
+      clearTimeout(pdfPrewarmTimer);
+      pdfPrewarmTimer = setTimeout(() => {
+        if (pdfCache && pdfCache.sig === currentPdfSignature()) return;
+        ensureFreshPdf().catch(() => {});
+      }, 2500);
+    }
+
+    // The share sheet can't pre-fill a recipient, so put the depot address on the clipboard.
+    function copyDepotEmailToClipboard() {
+      try {
+        const to = (loadEmailSettings().to || '').trim();
+        if (to && navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(to).then(
+            () => showToast(`${to} copied — paste it in the To box`),
+            () => {}
+          );
+        }
+      } catch (e) {}
+    }
+
+    async function sharePdfSubjectOnly() {
+      copyDepotEmailToClipboard();   // must run straight from the tap
+      syncStateFromInputs();
+      const wasReady = !!(pdfCache && pdfCache.sig === currentPdfSignature());
+      if (!wasReady) showToast('Preparing PDF...');
+      const attachment = await ensureFreshPdf();
+      if (!attachment) return;
+      await doSharePdf(attachment, !wasReady);
+    }
+
+    // Opens the system share sheet with the PDF as a file attachment (subject only, empty body).
+    async function doSharePdf(attachment, mayNeedRetap) {
+      closeShareDialog();
+      const subject = buildNameDateSubject();
+
+      if (!navigator.share) {
+        const embedded = (window.top !== window.self);
+        return showShareDialog(
+          'This page can\u2019t open the share sheet.',
+          embedded
+            ? 'The page is running inside another page/app, which blocks file sharing. Open it directly in Chrome and try again.'
+            : (window.isSecureContext
+                ? 'This browser has no file-sharing support. Try Chrome on your phone/tablet.'
+                : 'File sharing only works on a secure (https) page, or a file opened directly in Chrome.'),
+          attachment);
+      }
+
+      let canShareFile = false;
+      try { canShareFile = !!(navigator.canShare && navigator.canShare({ files: [attachment.file] })); } catch (e) {}
+      if (!canShareFile) {
+        if (window.top !== window.self) {
+          return showShareDialog(
+            'Sharing is blocked inside this embedded page.',
+            'Chrome doesn\u2019t let a page embedded in another site (e.g. Google Sites) attach files. Open the worksheet on its own web address for one-tap sharing, or download the PDF below and attach it in Gmail.',
+            attachment);
+        }
+        return showShareDialog('This browser can\u2019t share PDF files.', 'Download the PDF below and attach it to your email by hand.', attachment);
+      }
+
+      try {
+        // Never any body text (except mode 3's single blank space); the subject is name + date.
+        const mode = loadSettings().shareMode;
+        const data = { files: [attachment.file] };
+        if (mode !== 'file') data.title = subject;
+        if (mode === 'blanktext') data.text = ' ';
+        await navigator.share(data);
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;          // you closed the share sheet
+        if (err && err.name === 'NotAllowedError' && mayNeedRetap) {
+          // The PDF took a moment to build and the browser wants a fresh tap. It is ready now.
+          return showShareDialog('PDF ready.', 'Tap the button below to choose your email app.', attachment, true);
+        }
+        console.error('Share failed:', err);
+        showShareDialog('Sharing didn\u2019t go through.', `${(err && err.name) || 'Error'}: ${(err && err.message) || 'unknown'}`, attachment);
+      }
+    }
+
+    async function savePdfCopy() {
+      syncStateFromInputs();
+      showToast('Preparing PDF...');
+      const attachment = await ensureFreshPdf();
+      if (!attachment) return;
+      triggerBlobDownload(attachment.blob, attachment.filename);
+      showToast(`Saved ${attachment.filename} to Downloads`);
+    }
+
+    let shareDialogAttachment = null;
+    function showShareDialog(title, detail, attachment, primaryOnly) {
+      shareDialogAttachment = attachment;
+      document.getElementById('share-dialog-title').textContent = title;
+      document.getElementById('share-dialog-detail').textContent = detail;
+      document.getElementById('share-dialog-secondary').classList.toggle('hidden', !!primaryOnly);
+      document.getElementById('share-dialog').classList.remove('hidden');
+    }
+    function closeShareDialog() {
+      const el = document.getElementById('share-dialog');
+      if (el) el.classList.add('hidden');
+    }
+    function shareDialogShare() { if (shareDialogAttachment) doSharePdf(shareDialogAttachment, false); }
+    function shareDialogDownload() {
+      if (!shareDialogAttachment) return;
+      triggerBlobDownload(shareDialogAttachment.blob, shareDialogAttachment.filename);
+      showToast(`Downloaded ${shareDialogAttachment.filename}`);
+    }
+    function shareDialogBlankEmail() {
+      const st = loadEmailSettings();
+      openMailtoSafely(st.to || DEFAULT_DEPOT_EMAIL, st.cc || '', buildNameDateSubject(), '');
+    }
+
+    async function shareWorksheetWithFile() {
+      return sharePdfSubjectOnly();
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function escapeAttr(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/"/g, '&quot;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('header-logo-slot').innerHTML = getSchenkLogoSVG(30);
+      document.getElementById('a4-top-logo').innerHTML = getSchenkLogoSVG(34);
+      document.getElementById('a4-bottom-logo').innerHTML = getSchenkLogoSVG(26);
+      populateInputsFromState();
+      // First time on this device: ask for the driver's details
+      try {
+        if (!localStorage.getItem(SETTINGS_KEY)) setTimeout(openSettingsModal, 300);
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>
