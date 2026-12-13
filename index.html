@@ -624,6 +624,12 @@
         </select>
       </div>
 
+      <label class="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 cursor-pointer">
+        <input id="set-carry-mileage" type="checkbox" class="mt-0.5 h-5 w-5 rounded border-slate-300 accent-[#D90429]" />
+        <span class="text-sm text-slate-700"><span class="font-semibold">Carry mileage to next day</span><br>
+          <span class="text-xs text-slate-500">When you start a new day, yesterday’s Finish reading is copied into today’s Start.</span></span>
+      </label>
+
       <p class="text-xs text-slate-500">Saving also updates the sheet you are working on.</p>
 
       <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
@@ -743,7 +749,7 @@
 
     // ---- Settings: pre-loaded driver details ----
     function getFactorySettings() {
-      return { driverName: '', employeeNo: '', location: '', breakAdmin: '1.25', shiftAllowance: 'Shift Allowance', shareMode: 'subject' };
+      return { driverName: '', employeeNo: '', location: '', breakAdmin: '1.25', shiftAllowance: 'Shift Allowance', shareMode: 'subject', carryMileage: '1' };
     }
 
     function loadSettings() {
@@ -767,6 +773,7 @@
       document.getElementById('set-break').value = st.breakAdmin;
       document.getElementById('set-shift').value = st.shiftAllowance;
       document.getElementById('set-share-mode').value = st.shareMode;
+      document.getElementById('set-carry-mileage').checked = st.carryMileage !== '0';
       document.getElementById('set-email-to').value = email.to;
       document.getElementById('set-email-cc').value = email.cc;
     }
@@ -792,7 +799,8 @@
         location: val('set-location'),
         breakAdmin: val('set-break'),
         shiftAllowance: val('set-shift'),
-        shareMode: document.getElementById('set-share-mode').value || 'subject'
+        shareMode: document.getElementById('set-share-mode').value || 'subject',
+        carryMileage: document.getElementById('set-carry-mileage').checked ? '1' : '0'
       };
       const email = { to: val('set-email-to') || DEFAULT_DEPOT_EMAIL, cc: val('set-email-cc') };
       try {
@@ -1429,10 +1437,12 @@
       const prevSpeedo = { ...appState.speedo };
       appState = getDefaultState();
       appState.speedo.v1Veh = prevVeh1;
-      // Yesterday's finish mileage becomes today's start mileage
-      if (String(prevSpeedo.v1Finish || '').trim()) appState.speedo.v1Start = prevSpeedo.v1Finish;
-      if (prevSpeedo.v2Veh) appState.speedo.v2Veh = prevSpeedo.v2Veh;
-      if (String(prevSpeedo.v2Finish || '').trim()) appState.speedo.v2Start = prevSpeedo.v2Finish;
+      // Yesterday's finish mileage becomes today's start mileage (Settings → Carry mileage)
+      if (loadSettings().carryMileage !== '0') {
+        if (String(prevSpeedo.v1Finish || '').trim()) appState.speedo.v1Start = prevSpeedo.v1Finish;
+        if (prevSpeedo.v2Veh) appState.speedo.v2Veh = prevSpeedo.v2Veh;
+        if (String(prevSpeedo.v2Finish || '').trim()) appState.speedo.v2Start = prevSpeedo.v2Finish;
+      }
       if (prevTrailer) appState.trips[0].trailerNo = prevTrailer;
       saveState();
       populateInputsFromState();
